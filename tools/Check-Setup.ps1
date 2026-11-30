@@ -25,8 +25,8 @@ function Test-Wsl([string[]]$wslArgs) {
 
 Report ($PSVersionTable.PSVersion.Major -ge 7) 'PowerShell 7+' 'install PowerShell 7 (winget install Microsoft.PowerShell)'
 
-$pester = Get-Module -ListAvailable Pester | Where-Object { $_.Version -ge [version]'5.6' }
-Report ([bool]$pester) 'Pester 5.6+' 'Install-Module Pester -MinimumVersion 5.6 -Scope CurrentUser -Force -SkipPublisherCheck'
+$pester = Get-Module -ListAvailable Pester | Where-Object { $_.Version -ge [version]'5.6' -and $_.Version -lt [version]'6.0' }
+Report ([bool]$pester) 'Pester 5.x (>=5.6, <6)' 'Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck'
 
 Report (Test-Wsl @('-d', 'Ubuntu', '-e', 'true')) 'WSL Ubuntu' 'restart WSL'
 
