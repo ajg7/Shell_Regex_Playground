@@ -79,6 +79,8 @@ without an LLM. The design is in `docs/superpowers/specs/2026-11-29-shell-playgr
 
 Infrastructure plus Lab 1 first, then one lab at a time, each finished (content, tests,
 experiment, quiz, rubric, solution) before the next starts.
+Starters and reference solutions for Labs 2-6 prefer constructs already taught (`case`, for
+example, arrives in Lab 7).
 
 ## Code comments
 

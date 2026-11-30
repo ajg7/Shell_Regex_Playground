@@ -152,7 +152,7 @@ Shell_Regex_Playground/
     data/               fixture files the project and one-liners work on
     bash/<tool>.sh      THIS IS YOUR FILE (bash half)
     pwsh/<Tool>.ps1     THIS IS YOUR FILE (PowerShell half)
-    tests/*.bats        tagged per milestone (# bats test_tags=m3.2)
+    tests/*.bats        tagged per milestone (# bats test_tags=m3_2; underscores, bats rejects dots)
     tests/*.Tests.ps1   tagged per milestone (-Tag 'm3.2')
     oneliners.md
     experiment/         given scripts + how to run them
