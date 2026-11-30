@@ -4,14 +4,6 @@ setup() {
   lab_sandbox >/dev/null
 }
 
-normalized() {
-  printf '%s\n' "$output" | sed 's|^\./||'
-}
-
-trimmed() {
-  printf '%s\n' "$output" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
-}
-
 # bats test_tags=oneliners
 @test "oneliner 1" {
   run_oneliner 1

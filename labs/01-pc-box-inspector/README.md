@@ -59,7 +59,7 @@ at all, or a name whose only dot is the first character, has the extension `(non
 So `archive.tar.gz` → `gz`, `potion.TXT` → `txt`, `README` → `(none)`, `.hidden` → `(none)`.
 
 ## Before you start
-1. First time in this repo: `./tools/Check-Setup.ps1`. Fix anything it marks FAIL.
+1. First time in this repo: `./tools/Check-Setup.ps1`. Fix anything it marks MISSING.
 2. Read `concepts.md` §1 (paths), §2 (getting help) and §8 (running scripts).
 3. Know how to run your tool by hand. To get a bash prompt in the repo, run
    `wsl -d Ubuntu --cd "$PWD"` from PowerShell at the repo root. Then, from the repo root:
@@ -111,7 +111,7 @@ objects**, one per row, in the same order as bash:
 
 | Mode | Properties on each object |
 |---|---|
-| `ext` | `Extension` (string, lowercase, no dot: `txt`, or `(none)`), `Count` |
+| `ext` | `Extension` (string, lowercase, no dot: `txt`, or `(none)`), `Count` (`[int]`) |
 | `biggest` | `Path` (relative to `-Path`), `Bytes` (`[long]`) |
 | `newest` | `Path` (relative to `-Path`), `LastWriteTime` (`[datetime]`) |
 
@@ -120,6 +120,7 @@ objects**, one per row, in the same order as bash:
 - `Path` may use `\` (the tests treat `\` and `/` alike).
 - A bad mode: `Write-Error` with a message naming `ext`, `biggest` and `newest`, then `exit 1`.
 - `-Path` isn't a folder: `Write-Error "Inspect-Box: no such folder: <path>"`, then `exit 1`.
+- No `-Path` at all: `Write-Error` (any message), then `exit 1`.
 - An empty folder: return nothing.
 - It must work on `[shiny] charm.txt` (§6 explains why that's not free).
 
@@ -164,7 +165,8 @@ Your tool has to survive the boxes Bill actually has:
 - `[brackets]` in a name: PowerShell `biggest` on `box2` must include `[shiny] charm.txt` (120)
 - a folder that doesn't exist: the error from the contract, exit 1, nothing on stdout
 - an empty folder: no output, exit 0
-- a mode that doesn't exist: usage/error naming the three modes, exit 1
+- a mode that doesn't exist, or (bash) fewer than two arguments: usage/error naming the three modes on stderr, exit 1, nothing on stdout
+- PowerShell with no `-Path`: an error, exit 1
 ```powershell
 ./test.ps1 -Lab 01 -Milestone 1.4
 ```

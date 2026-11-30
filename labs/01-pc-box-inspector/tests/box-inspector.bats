@@ -1,5 +1,4 @@
 load '../../../tools/bats/common'
-bats_require_minimum_version 1.5.0
 
 TOOL=bash/box-inspector.sh
 
@@ -18,12 +17,6 @@ setup() {
   set_mtime '2026-03-01 04:13' "$SANDBOX/box/box3/a.log"
 }
 
-run_tool_split() {
-  local msg
-  msg="$(require_lf "$LAB_DIR/$TOOL")" || fail "$msg"
-  run --separate-stderr bash "$LAB_DIR/$TOOL" "$@"
-}
-
 strip_leading_space() {
   printf '%s\n' "$output" | sed 's/^[[:space:]]*//'
 }
@@ -31,6 +24,15 @@ strip_leading_space() {
 lines() {
   local IFS=$'\n'
   printf '%s\n' "$*"
+}
+
+assert_usage_on_stderr() {
+  local mode
+  for mode in ext biggest newest; do
+    [[ "$stderr" == *"$mode"* ]] ||
+      fail "expected the usage message on stderr to name '$mode', got: '$stderr'"
+  done
+  [ -z "$output" ] || fail "expected nothing on stdout (the usage goes to stderr), got: '$output'"
 }
 
 # bats test_tags=m1_1
@@ -91,7 +93,7 @@ lines() {
 
 # bats test_tags=m1_4
 @test "m1.4 missing folder" {
-  run_tool_split ext "$BATS_TEST_TMPDIR/no-such-box"
+  run_tool_split "$TOOL" ext "$BATS_TEST_TMPDIR/no-such-box"
   assert_failure 1
   [[ "$stderr" == *"no such folder"* ]] ||
     fail "expected stderr to contain 'no such folder', got: '$stderr'"
@@ -101,16 +103,22 @@ lines() {
 # bats test_tags=m1_4
 @test "m1.4 empty folder" {
   mkdir -p "$BATS_TEST_TMPDIR/empty-box"
-  run_tool_split biggest "$BATS_TEST_TMPDIR/empty-box"
+  run_tool_split "$TOOL" biggest "$BATS_TEST_TMPDIR/empty-box"
   assert_success
   [ -z "$output" ] || fail "expected no output for an empty folder, got: '$output'"
 }
 
+
 # bats test_tags=m1_4
 @test "m1.4 bad mode" {
-  run_tool "$TOOL" frobnicate "$SANDBOX"
+  run_tool_split "$TOOL" frobnicate "$SANDBOX"
   assert_failure 1
-  assert_output --partial 'ext'
-  assert_output --partial 'biggest'
-  assert_output --partial 'newest'
+  assert_usage_on_stderr
+}
+
+# bats test_tags=m1_4
+@test "m1.4 fewer than two arguments" {
+  run_tool_split "$TOOL" ext
+  assert_failure 1
+  assert_usage_on_stderr
 }

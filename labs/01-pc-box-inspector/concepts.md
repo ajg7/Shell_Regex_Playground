@@ -122,6 +122,7 @@ strangely, ask what it is first.
 | `head -n 3` / `tail -n 3` | first / last 3 lines | `tail -n +2` means "from line 2 on" |
 | `cut -f2` | picks field 2 | fields are **tab**-separated by default; `-d' '` for spaces, `-f2-` for "2 to the end" |
 | `tr 'A-Z' 'a-z'` | translates characters | works per character, not per word |
+| `awk '{ s += $1 } END { print s }'` | sums a column: adds up field 1 of every line, prints the total | `awk` is a whole language; here it's just a pipeline tool. `s` starts at 0, fields split on blanks |
 
 ```bash
 printf '%s\n' 9 10 100 | sort         # 10 100 9   (text order)
@@ -130,6 +131,7 @@ printf '%s\n' fire fire grass | uniq -c
 #       2 fire
 #       1 grass
 echo 'POTION.Txt' | tr '[:upper:]' '[:lower:]'    # potion.txt
+printf '%s\n' '5 Pidgey' '12 Rattata' '30 Onix' | awk '{ s += $1 } END { print s }'    # 47
 ```
 `uniq -c` pads its counts with spaces. That's why the `ext` contract allows leading spaces.
 
@@ -287,7 +289,10 @@ break your columns (§3).
 
 For one file at a time there's `stat -c '%s %n' box/box3/a.log` (`70 box/box3/a.log`). To
 experiment with `newest`, set a time yourself in a scratch copy:
-`touch -d '2026-03-01 09:13' box/box3/a.log`.
+`touch -d "@$(date -d '2026-03-01 09:13' +%s)" box/box3/a.log`. The `date` part turns your
+(local) time into seconds since 1970, and `@` hands `touch` exactly that moment. The plain
+`touch -d '2026-03-01 09:13'` would land on the wrong hour here: this WSL's `touch` (uutils, not GNU)
+reads a `-d` time as UTC.
 
 **Modification time (mtime)** is when the file's *contents* last changed. Reading a file
 doesn't change it; writing does.
