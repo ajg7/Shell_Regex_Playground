@@ -1,0 +1,2 @@
+[*.{sh,bats,bash}]
+end_of_line = lf
