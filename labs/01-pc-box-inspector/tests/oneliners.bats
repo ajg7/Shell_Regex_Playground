@@ -4,6 +4,10 @@ setup() {
   lab_sandbox >/dev/null
 }
 
+normalized() {
+  printf '%s\n' "$output" | sed 's|^\./||'
+}
+
 trimmed() {
   printf '%s\n' "$output" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
 }
@@ -19,14 +23,14 @@ trimmed() {
 @test "oneliner 2" {
   run_oneliner 2
   assert_success
-  assert_equal "$output" $'eevee.png\nnotes.txt\npikachu.png'
+  assert_equal "$(normalized)" $'eevee.png\nnotes.txt\npikachu.png'
 }
 
 # bats test_tags=oneliners
 @test "oneliner 3" {
   run_oneliner 3
   assert_success
-  assert_equal "$output" "box/box2/save.dat"
+  assert_equal "$(normalized)" "box/box2/save.dat"
 }
 
 # bats test_tags=oneliners
@@ -40,7 +44,7 @@ trimmed() {
 @test "oneliner 5" {
   run_oneliner 5
   assert_success
-  assert_equal "$(printf '%s\n' "$output" | LC_ALL=C sort)" \
+  assert_equal "$(normalized | LC_ALL=C sort)" \
     "$(printf '%s\n' 'box/box2/Route 1/Old Rod.txt' 'box/box2/[shiny] charm.txt' | LC_ALL=C sort)"
 }
 
@@ -48,7 +52,7 @@ trimmed() {
 @test "oneliner 6" {
   run_oneliner 6
   assert_success
-  assert_equal "$output" ".hidden"
+  assert_equal "$(normalized)" ".hidden"
 }
 
 # bats test_tags=oneliners

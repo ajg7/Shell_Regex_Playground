@@ -31,8 +31,9 @@ in a table, and a formatted table isn't a value at all, so end each PowerShell a
 producing the plain value: a name, a path, a number. `ForEach-Object Name`, `Select-Object -ExpandProperty`, `.Count` and
 `.Sum` are your friends (`concepts.md` §4).
 
-Path separators: PowerShell on Windows writes `box\box2\save.dat`. That counts as
-`box/box2/save.dat`. A leading `./` or `.\` is fine too.
+Paths: in both shells a leading `./` is fine (`find .` prints `./box/…`, `find box` prints
+`box/…`; both count). PowerShell on Windows writes `box\box2\save.dat`, and `\` counts as `/`
+there, with a leading `.\` fine too.
 
 ---
 
