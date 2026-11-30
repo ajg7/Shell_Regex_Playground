@@ -13,39 +13,34 @@ param(
 $ErrorActionPreference = 'Continue'
 $repo = $PSScriptRoot
 . (Join-Path $repo 'tools/LabPath.ps1')
+. (Join-Path $repo 'tools/Wsl.ps1')
 
-$distro = if ($env:PLAYGROUND_WSL_DISTRO) { $env:PLAYGROUND_WSL_DISTRO } else { 'Ubuntu' }
+$distro = Get-WslDistro
 $batsRel = if ($env:PLAYGROUND_BATS) { $env:PLAYGROUND_BATS } else { 'tools/vendor/bats-core/bin/bats' }
 $script:failed = $false
-
-function Test-Wsl([string[]]$wslArgs) {
-    $job = Start-Job { param($a) & wsl @a *> $null; $LASTEXITCODE } -ArgumentList (, $wslArgs)
-    if (Wait-Job $job -Timeout 30) {
-        $code = Receive-Job $job | Select-Object -Last 1
-        Remove-Job $job -Force
-        return ($code -eq 0)
-    }
-    Stop-Job $job
-    Remove-Job $job -Force
-    return $false
-}
 
 function Get-RelPath([string]$path) {
     [IO.Path]::GetRelativePath($repo, $path) -replace '\\', '/'
 }
 
+function Test-WslReachable {
+    if ($null -eq $script:wslReachable) {
+        $script:wslReachable = Test-Wsl -Arguments @('-d', $distro, '-e', 'true')
+        if (-not $script:wslReachable) {
+            Write-Host "FAIL WSL distro '$distro' is not reachable → fix: run 'wsl --list' and set PLAYGROUND_WSL_DISTRO, or restart WSL"
+        }
+    }
+    $script:wslReachable
+}
+
 function Test-WslReady {
-    if (-not $script:wslChecked) {
-        $script:wslChecked = $true
+    if ($null -eq $script:wslReady) {
         $batsPath = if ([IO.Path]::IsPathRooted($batsRel)) { $batsRel } else { Join-Path $repo $batsRel }
         if (-not (Test-Path $batsPath)) {
             Write-Host "FAIL bats not found at '$batsRel' → fix: ./tools/Install-Deps.ps1"
             $script:wslReady = $false
-        } elseif (-not (Test-Wsl @('-d', $distro, '-e', 'true'))) {
-            Write-Host "FAIL WSL distro '$distro' is not reachable → fix: run 'wsl --list' and set PLAYGROUND_WSL_DISTRO, or restart WSL"
-            $script:wslReady = $false
         } else {
-            $script:wslReady = $true
+            $script:wslReady = Test-WslReachable
         }
     }
     $script:wslReady
@@ -55,6 +50,13 @@ function Invoke-Bats([string[]]$paths, [string]$filter) {
     if (-not (Test-WslReady)) { $script:failed = $true; return }
     $batsArgs = @()
     if ($filter) { $batsArgs += '--filter-tags', $filter }
+    $count = & wsl -d $distro --cd $repo -e $batsRel --count @batsArgs @paths 2>$null
+    if ($LASTEXITCODE -eq 0 -and "$count".Trim() -eq '0') {
+        $what = if ($filter) { " matching tags '$filter'" } else { '' }
+        Write-Host "FAIL no bats tests ran$what in $($paths -join ' ')"
+        $script:failed = $true
+        return
+    }
     Write-Host "== bats: $($paths -join ' ') =="
     & wsl -d $distro --cd $repo -- $batsRel @batsArgs @paths
     if ($LASTEXITCODE -ne 0) { $script:failed = $true }
@@ -62,24 +64,29 @@ function Invoke-Bats([string[]]$paths, [string]$filter) {
 
 function Invoke-PesterSuite([string[]]$paths, [string[]]$tag, [string[]]$excludeTag) {
     $minPester = if ($env:PLAYGROUND_PESTER_MIN) { $env:PLAYGROUND_PESTER_MIN } else { '5.6' }
-    try {
-        Import-Module Pester -MinimumVersion $minPester -MaximumVersion 5.99 -ErrorAction Stop
-        $cfg = New-PesterConfiguration
-        $cfg.Run.Path = $paths
-        $cfg.Run.PassThru = $true
-        $cfg.Output.Verbosity = 'Detailed'
-        if ($tag) { $cfg.Filter.Tag = $tag }
-        if ($excludeTag) { $cfg.Filter.ExcludeTag = $excludeTag }
-        Write-Host "== pester: $($paths -join ' ') =="
-        $result = Invoke-Pester -Configuration $cfg -ErrorAction Stop
-    } catch {
-        Write-Host "FAIL Pester 5.x could not run: $($_.Exception.Message) → fix: Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck"
-        $script:failed = $true
-        return
+    $childArgs = @('-NoProfile', '-File', (Join-Path $repo 'tools/pester/Run-Pester.ps1'),
+        '-Paths', ($paths -join '|'), '-MinimumVersion', $minPester)
+    if ($tag) { $childArgs += '-Tag', ($tag -join '|') }
+    if ($excludeTag) { $childArgs += '-ExcludeTag', ($excludeTag -join '|') }
+    & ([Environment]::ProcessPath) @childArgs
+    if ($LASTEXITCODE -ne 0) { $script:failed = $true }
+}
+
+function Get-LabMilestone([string]$dir, [bool]$bash, [bool]$pwsh) {
+    $found = @()
+    if ($bash) {
+        $found += Get-ChildItem $dir -Filter '*.bats' -File |
+            Select-String -Pattern '^\s*#\s*bats\s+(?:file_)?test_tags=(.*)$' |
+            ForEach-Object { [regex]::Matches($_.Matches[0].Groups[1].Value, '(?<!\w)m(\d+)_(\d+)(?!\w)') } |
+            ForEach-Object { "$($_.Groups[1].Value).$($_.Groups[2].Value)" }
     }
-    if (-not $result -or $result.FailedCount -gt 0 -or $result.FailedBlocksCount -gt 0 -or $result.FailedContainersCount -gt 0) {
-        $script:failed = $true
+    if ($pwsh) {
+        $found += Get-ChildItem $dir -Filter '*.Tests.ps1' -File |
+            Select-String -Pattern '-Tag\b' |
+            ForEach-Object { [regex]::Matches($_.Line, '[''"]m(\d+)\.(\d+)[''"]') } |
+            ForEach-Object { "$($_.Groups[1].Value).$($_.Groups[2].Value)" }
     }
+    @($found | Sort-Object -Unique { [version]$_ })
 }
 
 if ($Tooling) {
@@ -109,31 +116,42 @@ $runPwsh = $Shell -in 'pwsh', 'both'
 
 if ($Experiment) {
     if ($runBash) {
-        Write-Host '== experiment: bash =='
-        & wsl -d $distro --cd $repo -- bash (Get-RelPath (Join-Path $labInfo.Dir 'experiment/run.sh'))
+        if (Test-WslReachable) {
+            Write-Host '== experiment: bash =='
+            & wsl -d $distro --cd $repo -- bash (Get-RelPath (Join-Path $labInfo.Dir 'experiment/run.sh'))
+        } else {
+            $script:failed = $true
+        }
     }
     if ($runPwsh) {
         Write-Host '== experiment: pwsh =='
         $script = Join-Path $labInfo.Dir 'experiment/Run.ps1'
         if (Test-Path $script) { & $script } else { Write-Host "no $script" }
     }
-    exit 0
+    exit ([int]$script:failed)
 }
 
 if ($Lint) {
     if ($runBash) {
         $sh = @(Get-ChildItem (Join-Path $labInfo.Dir 'bash') -Filter '*.sh' -File -ErrorAction SilentlyContinue | ForEach-Object { Get-RelPath $_.FullName })
         if ($sh) {
-            Write-Host '== lint: shellcheck =='
-            & wsl -d $distro --cd $repo -- shellcheck @sh
-            if ($LASTEXITCODE -ne 0) { $script:failed = $true }
+            if (-not (Test-WslReachable)) {
+                $script:failed = $true
+            } elseif (-not (Test-Wsl -Arguments @('-d', $distro, '-e', 'which', 'shellcheck'))) {
+                Write-Host 'FAIL shellcheck not installed → fix: wsl sudo apt install -y shellcheck'
+                $script:failed = $true
+            } else {
+                Write-Host '== lint: shellcheck =='
+                & wsl -d $distro --cd $repo -- shellcheck @sh
+                if ($LASTEXITCODE -ne 0) { $script:failed = $true }
+            }
         }
     }
     if ($runPwsh) {
         if (Get-Module -ListAvailable PSScriptAnalyzer) {
             Write-Host '== lint: PSScriptAnalyzer =='
             $issues = @(Get-ChildItem (Join-Path $labInfo.Dir 'pwsh') -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
-                ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName })
+                ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Warning, Error })
             $issues | Format-Table -AutoSize | Out-String | Write-Host
             if ($issues) { $script:failed = $true }
         } else {
@@ -146,7 +164,17 @@ if ($Lint) {
 if ($OneLiners) {
     $batsFilter = 'oneliners'; $tag = @('oneliners'); $exclude = $null
 } elseif ($Milestone) {
-    $batsFilter = "m$($Milestone.Replace('.', '_')),!oneliners"; $tag = @("m$Milestone"); $exclude = @('oneliners')
+    $m = $Milestone.Trim() -replace '^[mM]', ''
+    if ($m -notmatch '^\d+\.\d+$') {
+        Write-Host "FAIL -Milestone must look like 1.1 (got '$Milestone')"
+        exit 1
+    }
+    $known = if (Test-Path $testsDir) { Get-LabMilestone $testsDir $runBash $runPwsh } else { @() }
+    if ($m -notin $known) {
+        Write-Host ("No tests tagged {0} in lab {1:D2}. Milestones: {2}" -f $m, $labInfo.Number, ($known -join ', '))
+        exit 1
+    }
+    $batsFilter = "m$($m.Replace('.', '_')),!oneliners"; $tag = @("m$m"); $exclude = @('oneliners')
 } else {
     $batsFilter = '!oneliners'; $tag = $null; $exclude = @('oneliners')
 }
