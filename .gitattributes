@@ -3,3 +3,4 @@
 *.bats text eol=lf
 *.bash text eol=lf
 labs/*/data/** -text
+tools/tests/fixtures/**/crlf.sh -text
