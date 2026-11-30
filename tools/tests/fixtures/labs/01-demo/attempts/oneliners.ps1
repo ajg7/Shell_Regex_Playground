@@ -10,3 +10,5 @@ Get-ChildItem -Name
 "four"
 # 5 
 "five"
+# 6
+"  ./box\a.txt  ", ".\c d.txt", "box/b.txt"

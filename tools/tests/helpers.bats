@@ -75,3 +75,26 @@ setup() {
   assert_success
   assert_output "five"
 }
+
+@test "run_tool_split keeps stdout and stderr apart" {
+  run_tool_split bash/split.sh
+  assert_failure 3
+  assert_output "out"
+  [ "$stderr" = "err" ] || fail "expected stderr 'err', got: '$stderr'"
+}
+
+@test "run_tool_split rejects a CRLF script" {
+  run run_tool_split bash/crlf.sh
+  assert_failure
+  assert_output --partial "save it as LF"
+}
+
+@test "normalized drops a leading ./ on every line" {
+  output=$'./box/a.txt\nbox/b.txt\n./c d.txt'
+  assert_equal "$(normalized)" $'box/a.txt\nbox/b.txt\nc d.txt'
+}
+
+@test "trimmed strips leading and trailing blanks" {
+  output=$'      13  \n\t5'
+  assert_equal "$(trimmed)" $'13\n5'
+}

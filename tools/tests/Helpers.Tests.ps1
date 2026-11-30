@@ -57,3 +57,38 @@ Describe 'Get-OneLiner trailing whitespace' -Tag 'oneliners' {
         (Get-OneLiner -LabDir $script:lab -Number 5).ToString().Trim() | Should -Be '"five"'
     }
 }
+
+Describe 'ConvertTo-RelText' {
+    It 'turns <In> into <Out>' -ForEach @(
+        @{ In = 'box\box2\save.dat'; Out = 'box/box2/save.dat' }
+        @{ In = './box/a.txt'; Out = 'box/a.txt' }
+        @{ In = '.\box\a.txt'; Out = 'box/a.txt' }
+        @{ In = 'box/b.txt'; Out = 'box/b.txt' }
+    ) {
+        ConvertTo-RelText $In | Should -Be $Out
+    }
+}
+
+Describe 'Get-OneLinerLines' -Tag 'oneliners' {
+    It 'trims each item and normalizes its path' {
+        $box = New-LabSandbox -LabDir $script:lab
+        $lines = Get-OneLinerLines -LabDir $script:lab -Number 6 -Sandbox $box
+        $lines -join '|' | Should -Be 'box/a.txt|c d.txt|box/b.txt'
+    }
+
+    It 'passes items down the pipeline one by one' {
+        $box = New-LabSandbox -LabDir $script:lab
+        (Get-OneLinerLines -LabDir $script:lab -Number 6 -Sandbox $box | Sort-Object) -join '|' |
+            Should -Be 'box/a.txt|box/b.txt|c d.txt'
+    }
+}
+
+Describe 'Invoke-ToolChild' {
+    It 'runs the script in a child pwsh and splits stdout, stderr and the exit code' {
+        $r = Invoke-ToolChild -ScriptPath (Join-Path $script:lab 'pwsh' 'Split.ps1') -Word hi
+        $r.ExitCode | Should -Be 3
+        $r.Stdout | Should -Be 'out hi'
+        $r.Stderr | Should -Match 'err hi'
+        $r.Stderr | Should -Not -Match 'out hi'
+    }
+}

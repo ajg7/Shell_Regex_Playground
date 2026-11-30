@@ -51,8 +51,9 @@ without an LLM. The design is in `docs/superpowers/specs/2026-11-29-shell-playgr
 - Tags: bats `# bats test_tags=m1_1` (underscores; bats 1.11 rejects dots), Pester
   `-Tag 'm1.1'`, one-liner tests tagged `oneliners`.
 - Lab `.bats` files start with `load '../../../tools/bats/common'` (helpers `lab_sandbox`,
-  `run_tool`, `run_oneliner`, `require_lf`). Pester files import `tools/pester/Common.psm1`
-  (`New-LabSandbox`, `Get-OneLiner`, `Invoke-OneLiner`).
+  `run_tool`, `run_tool_split` (stdout in `$output`, stderr in `$stderr`), `run_oneliner`, `require_lf`,
+  `normalized`, `trimmed`). Pester files import `tools/pester/Common.psm1` (`New-LabSandbox`,
+  `Get-OneLiner`, `Invoke-OneLiner`, `Get-OneLinerLines`, `ConvertTo-RelText`, `Invoke-ToolChild`).
 - Sandboxes: bats on WSL native `/tmp` (never `/mnt/c`), Pester in `$TestDrive`. Tests never
   touch real user files and never sleep on wall-clock time.
 - WSL Ubuntu 26.04 ships uutils coreutils: `touch -d` parses as UTC, so set times with

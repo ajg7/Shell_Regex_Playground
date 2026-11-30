@@ -53,4 +53,32 @@ function Invoke-OneLiner {
     }
 }
 
-Export-ModuleMember -Function New-LabSandbox, Get-OneLiner, Invoke-OneLiner
+function ConvertTo-RelText {
+    param([string]$Text)
+    ($Text -replace '\\', '/') -replace '^\./', ''
+}
+
+function Get-OneLinerLines {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$LabDir,
+        [Parameter(Mandatory)][int]$Number,
+        [Parameter(Mandatory)][string]$Sandbox
+    )
+    $out = Invoke-OneLiner -LabDir $LabDir -Number $Number -Sandbox $Sandbox
+    @($out | ForEach-Object { ConvertTo-RelText "$_".Trim() })
+}
+
+function Invoke-ToolChild {
+    param([string]$ScriptPath)
+    $pwshExe = [Environment]::ProcessPath
+    $out = & $pwshExe -NoProfile -File $ScriptPath @args 2>&1
+    $code = $LASTEXITCODE
+    [pscustomobject]@{
+        ExitCode = $code
+        Stdout   = @($out | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+        Stderr   = (@($out | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) | ForEach-Object { "$_" }) -join "`n"
+    }
+}
+
+Export-ModuleMember -Function New-LabSandbox, Get-OneLiner, Invoke-OneLiner, ConvertTo-RelText, Get-OneLinerLines, Invoke-ToolChild

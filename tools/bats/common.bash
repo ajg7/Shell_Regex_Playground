@@ -2,6 +2,7 @@ _PLAYGROUND_VENDOR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../vendor" && pwd)"
 load "$_PLAYGROUND_VENDOR/bats-support/load"
 load "$_PLAYGROUND_VENDOR/bats-assert/load"
 load "$_PLAYGROUND_VENDOR/bats-file/load"
+bats_require_minimum_version 1.5.0
 
 : "${LAB_DIR:=$(cd "$BATS_TEST_DIRNAME/.." && pwd)}"
 export LAB_DIR
@@ -32,6 +33,21 @@ run_tool() {
   shift
   msg="$(require_lf "$LAB_DIR/$script")" || { _run_fail "$msg"; return 0; }
   run bash "$LAB_DIR/$script" "$@"
+}
+
+run_tool_split() {
+  local script="$1" msg
+  shift
+  msg="$(require_lf "$LAB_DIR/$script")" || { fail "$msg"; return 1; }
+  run --separate-stderr bash "$LAB_DIR/$script" "$@"
+}
+
+normalized() {
+  printf '%s\n' "$output" | sed 's|^\./||'
+}
+
+trimmed() {
+  printf '%s\n' "$output" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
 }
 
 _oneliner_slot() {
