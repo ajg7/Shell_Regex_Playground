@@ -61,16 +61,23 @@ function Invoke-Bats([string[]]$paths, [string]$filter) {
 }
 
 function Invoke-PesterSuite([string[]]$paths, [string[]]$tag, [string[]]$excludeTag) {
-    Import-Module Pester -MinimumVersion 5.6 -MaximumVersion 5.99
-    $cfg = New-PesterConfiguration
-    $cfg.Run.Path = $paths
-    $cfg.Run.PassThru = $true
-    $cfg.Output.Verbosity = 'Detailed'
-    if ($tag) { $cfg.Filter.Tag = $tag }
-    if ($excludeTag) { $cfg.Filter.ExcludeTag = $excludeTag }
-    Write-Host "== pester: $($paths -join ' ') =="
-    $result = Invoke-Pester -Configuration $cfg
-    if ($result.FailedCount -gt 0 -or $result.FailedBlocksCount -gt 0 -or $result.FailedContainersCount -gt 0) {
+    $minPester = if ($env:PLAYGROUND_PESTER_MIN) { $env:PLAYGROUND_PESTER_MIN } else { '5.6' }
+    try {
+        Import-Module Pester -MinimumVersion $minPester -MaximumVersion 5.99 -ErrorAction Stop
+        $cfg = New-PesterConfiguration
+        $cfg.Run.Path = $paths
+        $cfg.Run.PassThru = $true
+        $cfg.Output.Verbosity = 'Detailed'
+        if ($tag) { $cfg.Filter.Tag = $tag }
+        if ($excludeTag) { $cfg.Filter.ExcludeTag = $excludeTag }
+        Write-Host "== pester: $($paths -join ' ') =="
+        $result = Invoke-Pester -Configuration $cfg -ErrorAction Stop
+    } catch {
+        Write-Host "FAIL Pester 5.x could not run: $($_.Exception.Message) → fix: Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck"
+        $script:failed = $true
+        return
+    }
+    if (-not $result -or $result.FailedCount -gt 0 -or $result.FailedBlocksCount -gt 0 -or $result.FailedContainersCount -gt 0) {
         $script:failed = $true
     }
 }

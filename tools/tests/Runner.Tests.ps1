@@ -49,6 +49,12 @@ Describe 'test.ps1' {
         $r.Output | Should -Match 'Passed: 1'
     }
 
+    It 'fails with the install fix when Pester 5 cannot be imported' {
+        $r = Invoke-Runner @('-Lab', '01', '-Milestone', '1.1', '-Shell', 'pwsh') @{ PLAYGROUND_PESTER_MIN = '99.0' }
+        $r.Code | Should -Be 1
+        $r.Output | Should -Match ([regex]::Escape('Install-Module Pester -RequiredVersion 5.7.1'))
+    }
+
     It 'points to Install-Deps when bats is missing' {
         $r = Invoke-Runner @('-Lab', '01', '-Milestone', '1.1', '-Shell', 'both') @{ PLAYGROUND_BATS = 'missing/bats' }
         $r.Code | Should -Be 1
