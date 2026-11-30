@@ -51,3 +51,9 @@ Describe 'Invoke-OneLiner' -Tag 'oneliners' {
         (Get-Location).Path | Should -Be $before
     }
 }
+
+Describe 'Get-OneLiner trailing whitespace' -Tag 'oneliners' {
+    It 'finds a marker with a trailing space' {
+        (Get-OneLiner -LabDir $script:lab -Number 5).ToString().Trim() | Should -Be '"five"'
+    }
+}

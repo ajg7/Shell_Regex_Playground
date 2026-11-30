@@ -36,7 +36,7 @@ run_tool() {
 
 _oneliner_slot() {
   awk -v n="$2" '
-    /^# [0-9]+$/ { if (on) exit; on = ($2 == n); next }
+    /^# [0-9]+[[:blank:]]*$/ { if (on) exit; on = ($2 == n); next }
     on && NF { print }
   ' "$1"
 }

@@ -23,7 +23,7 @@ function Get-OneLiner {
     $on = $false
     if (Test-Path $file) {
         foreach ($line in Get-Content $file) {
-            if ($line -match '^# (\d+)$') {
+            if ($line -match '^# (\d+)[ \t\r]*$') {
                 if ($on) { break }
                 $on = ([int]$Matches[1] -eq $Number)
             } elseif ($on -and $line.Trim()) {

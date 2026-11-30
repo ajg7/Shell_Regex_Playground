@@ -67,3 +67,11 @@ setup() {
   assert_failure
   assert_output --partial "call lab_sandbox first"
 }
+
+# bats test_tags=oneliners
+@test "marker with trailing whitespace still starts a slot" {
+  lab_sandbox
+  run_oneliner 5
+  assert_success
+  assert_output "five"
+}
