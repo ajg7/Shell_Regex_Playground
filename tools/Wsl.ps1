@@ -5,7 +5,7 @@ function Get-WslDistro {
 function Test-Wsl {
     param(
         [string[]]$Arguments = @('-d', (Get-WslDistro), '-e', 'true'),
-        [int]$TimeoutMs = 10000,
+        [int]$TimeoutMs = 20000,
         [string]$FilePath = 'wsl.exe'
     )
     $psi = [Diagnostics.ProcessStartInfo]::new($FilePath)
