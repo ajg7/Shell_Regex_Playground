@@ -77,8 +77,8 @@ You don't need to remember every flag. You need to remember **how to ask**.
 | where is the file? | `which find` | only knows files on `PATH`, not aliases or builtins |
 
 `type` beats `which`: in an interactive Ubuntu shell, `type ls` says `ls is aliased to
-'ls --color=auto'`, and `type -a echo` shows that `echo` is both a builtin *and*
-`/usr/bin/echo` (the builtin wins).
+'ls --color=auto'`, and `type -a echo` shows that `echo` is a builtin *and* one or more
+files on disk (the builtin wins).
 
 **PowerShell**
 
@@ -97,10 +97,10 @@ text), `Get-Help` shows only a summary and most `about_` topics are missing.
 **Text vs objects:** `Get-Member` is the PowerShell version of "read the columns". In bash
 you look at the text to see what's there. In PowerShell you ask the object.
 
-**Same name, different command.** On Windows PowerShell, `ls` is `Get-ChildItem`, `sort` is
-`Sort-Object` and `cat` is `Get-Content`: aliases, with completely different flags.
-`ls -l` doesn't give a long listing; PowerShell reads `-l` as the start of `-LiteralPath`
-and prints the normal listing. `find` isn't GNU find at all: `Get-Command find` shows
+**Same name, different command.** In PowerShell on Windows, `ls` is `Get-ChildItem`, `sort`
+is `Sort-Object` and `cat` is `Get-Content`: aliases, with completely different flags.
+`ls -l` doesn't give a long listing. PowerShell reads `-l` as the start of `-LiteralPath`,
+finds no path after it, and errors: `Missing an argument for parameter 'LiteralPath'`. `find` isn't GNU find at all: `Get-Command find` shows
 `C:\windows\system32\find.exe`, an old Windows text-search tool. When something behaves
 strangely, ask what it is first.
 
@@ -137,14 +137,22 @@ echo 'POTION.Txt' | tr '[:upper:]' '[:lower:]'    # potion.txt
 only" (just `-k2` means "field 2 to the end of the line"). Flags written on a key apply to
 that key only:
 ```bash
-printf '%s\n' 'onix 30' 'pidgey 12' 'caterpie 12' | sort -k2,2nr -k1,1
-# onix 30        ← level, highest first (n = numeric, r = reverse)
-# caterpie 12    ← tie on level, so name decides, A→Z
-# pidgey 12
+printf '%s\n' 'onix rock 30' 'pidgey flying 12' 'geodude rock 18' 'caterpie bug 12' |
+  sort -k2,2 -k3,3nr
+# caterpie bug 12
+# pidgey flying 12
+# onix rock 30       ← type A→Z first; within rock, level highest first
+# geodude rock 18      (n = numeric, r = reverse, on key 3 only)
 ```
-Fields are split on blanks unless you say otherwise. If a field can contain spaces (a file
-path can), pick a separator that can't appear in it: `sort -t$'\t'` splits on tabs only,
-and `cut` already uses tabs. (`$'\t'` is bash for "a tab character".)
+Fields are split on blanks unless you say otherwise. If a field can contain spaces (a name
+like `Mr. Mime` can), pick a separator that can't appear in it with `-t`:
+```bash
+printf '%s\n' 'Mr. Mime,psychic,40' 'Old Rod Joe,water,15' | sort -t, -k3,3n
+# Old Rod Joe,water,15
+# Mr. Mime,psychic,40
+```
+`cut -d, -f1` would pick the names out of the same lines. For a tab separator, write `$'\t'`
+(bash for "a tab character"); `cut` already splits on tabs by default.
 
 **`LC_ALL=C`: make the order not depend on the machine.** Sort order comes from the
 **locale**. On a machine set to `en_US.UTF-8`, `sort` ignores punctuation and mixes upper and
@@ -196,13 +204,15 @@ properties, and each one becomes a column.
 
 Inside `{ }`, `$_` is "the current object".
 
-**Sorting on more than one key.** `Sort-Object Level, Name` sorts by `Level`, then by `Name`
-for ties. `-Descending` applies to *every* key, so to mix directions give each key its own
+**Sorting on more than one key.** `Sort-Object Type, Name` sorts by `Type`, then by `Name`
+for ties. `-Descending` applies to *every* key, so to mix directions give a key its own
 hashtable:
 ```powershell
-$party | Sort-Object @{ Expression = 'Level'; Descending = $true }, Name
-# onix 30, geodude 18, caterpie 12, pidgey 12
+$party | Sort-Object Type, @{ Expression = 'Level'; Descending = $true }
+# caterpie (bug), pidgey (Flying), onix (rock 30), geodude (Rock 18)
 ```
+`rock` and `Rock` tie on `Type` (string comparison ignores case), so `Level` decides,
+highest first.
 `Expression` can also be a script block, `@{ Expression = { $_.Name.Length } }`, when the key
 isn't a property you already have.
 
@@ -255,7 +265,10 @@ Whatever you parse out of `ls -l` works on your test folder and breaks on someon
 ### Ask for exactly the fields you want: `find -printf`
 GNU `find` prints whatever you tell it to, one file per line, so you never have to un-format:
 ```bash
-find box -type f -printf '%s\t%P\n'
+find box/box1 -type f -printf '%f\t%s\n'
+# eevee.png    800
+# notes.txt    50        (the gaps are tabs; your order may differ)
+# pikachu.png  1200
 ```
 
 | Directive | Means |
@@ -298,10 +311,11 @@ properties:
 - `.Extension` is not the lab's extension rule. It keeps the dot and the case, and it has
   opinions about names like `README` and `.hidden`. Check:
   `Get-ChildItem box/box3 -Force | Select-Object Name, Extension`.
-- A relative path is something you compute from `FullName` and the folder you started in:
-  `[IO.Path]::GetRelativePath($base, $file.FullName)`, where `$base` must be a **full** path
-  (`Convert-Path -LiteralPath $folder` gives one). `Resolve-Path -Relative` also exists, but it
-  works from your current location and adds a leading `.\`.
+- A relative path is something you compute from two full paths. .NET has a method for it:
+  `[IO.Path]::GetRelativePath('C:\Users\ajgeb', 'C:\Users\ajgeb\Desktop\notes.txt')` gives
+  `Desktop\notes.txt`. Both arguments should be **full** paths; `Convert-Path -LiteralPath x`
+  turns a relative one into a full one. `Resolve-Path -Relative` also exists, but it works
+  from your current location and adds a leading `.\`.
 - `-Force` matters for hidden files. On Windows "hidden" is a file **attribute**; on Linux it's
   a name starting with `.`. Our `.hidden` is hidden on Linux and not on Windows, so a tool
   that should count every file uses `-Force` and stays correct on both.
